@@ -8,7 +8,9 @@
   <title>MGPlayer5 Emulator</title>
   <link rel="icon" href="mg.png" type="image/png">
   <link rel="stylesheet" href="console.css">
+  <script src="jsnes.min.js" defer></script>
   <script src="chip8.js" defer></script>
+  <script src="nes-demo.js" defer></script>
   <script src="console.js" defer></script>
 </head>
 <body>
@@ -17,45 +19,50 @@
       <img src="mg.png" width="48" height="48" alt="">
       <div><strong>MGPlayer5</strong><span>Emulator</span></div>
     </div>
-    <div class="mode">CHIP-8</div>
+    <div class="mode" id="mode">CHIP-8 / NES</div>
   </header>
   <main>
     <div class="intro">
-      <div><h1>Play locally</h1><p>Run CHIP-8 games on your device, even offline.</p></div>
+      <div><h1>Play locally</h1><p>Run CHIP-8 and Nintendo NES games on your device, even offline.</p></div>
       <div class="actions">
-        <button id="demo" type="button">Play built-in demo</button>
+        <button id="demo" type="button">CHIP-8 demo</button>
+        <button id="nes-demo" type="button">NES demo</button>
         <button id="open" class="primary" type="button">Open ROM</button>
-        <input id="file" type="file" accept=".ch8,.chip8,.rom,application/octet-stream" hidden>
+        <input id="file" type="file" accept=".ch8,.chip8,.rom,.nes,application/octet-stream" hidden>
       </div>
     </div>
     <div class="console">
       <section class="deck" aria-label="Emulator">
         <div class="display-head"><h2 id="title">Ready to play</h2><span id="state">Idle</span></div>
-        <div class="screen"><canvas id="screen" width="64" height="32" aria-label="CHIP-8 game display">Game display</canvas></div>
+        <div class="screen"><canvas id="screen" width="64" height="32" aria-label="Emulator game display">Game display</canvas></div>
         <div class="controls">
           <button id="pause" type="button" disabled>Pause</button>
           <button id="restart" type="button" disabled>Restart</button>
           <button id="sound" type="button" aria-pressed="false">Sound off</button>
-          <label class="profile">Profile
+          <label class="profile" id="profile-row">Profile
             <select id="profile">
               <option value="modern">Modern</option>
               <option value="classic">Classic</option>
             </select>
           </label>
         </div>
-        <p class="message" id="message" role="status">Choose a CHIP-8 ROM or start the built-in demo.</p>
+        <p class="message" id="message" role="status">Choose a CHIP-8 or NES ROM, or start a built-in demo.</p>
       </section>
       <aside class="controller">
-        <h2>Keypad</h2>
+        <h2 id="keypad-title">CHIP-8 keypad</h2>
         <p>Use your keyboard or tap a key below.</p>
-        <div id="keypad" aria-label="CHIP-8 keypad"></div>
-        <div class="demo-guide">
+        <div id="keypad" aria-labelledby="keypad-title"></div>
+        <div class="demo-guide" id="chip-guide">
           <h2>Catch the Pulse</h2>
           <p>Move with <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>E</kbd> and catch the falling pulses. Each catch adds a point.</p>
         </div>
+        <div class="demo-guide" id="nes-guide" hidden>
+          <h2>NES controller</h2>
+          <p>Move with the arrow keys. Press <kbd>X</kbd> for A, <kbd>Z</kbd> for B, <kbd>Enter</kbd> for Start and <kbd>Shift</kbd> for Select.</p>
+        </div>
       </aside>
     </div>
-    <footer>CHIP-8 ROMs stay on your device.</footer>
+    <footer>ROMs stay on your device.</footer>
   </main>
 </body>
 </html>

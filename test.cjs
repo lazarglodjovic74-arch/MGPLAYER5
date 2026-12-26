@@ -57,3 +57,19 @@ demo.setKey(5, true);
 for (let i = 0; i < 20; i++) { steps(demo, 12); demo.tickTimers(); }
 assert.ok(demo.registers[9] < 28, "demo paddle responds to left input");
 console.log("PASS: core instructions, clipping, collision, keypad, timers, bounds and playable demo.");
+
+const { NES, Controller } = require("./jsnes.min.js");
+const { courierRom } = require("./nes-demo.js");
+let pixels;
+const nes = new NES({ onFrame: frame => { pixels = Uint32Array.from(frame); }, emulateSound: false });
+nes.loadROM(courierRom());
+for (let frame = 0; frame < 6; frame++) nes.frame();
+assert.equal(pixels.length, 256 * 240);
+assert.ok(new Set(pixels).size > 2, "NES demo draws its original sprites");
+const before = nes.cpu.mem[0];
+nes.buttonDown(1, Controller.BUTTON_RIGHT);
+for (let frame = 0; frame < 14; frame++) nes.frame();
+nes.buttonUp(1, Controller.BUTTON_RIGHT);
+assert.ok(nes.cpu.mem[0] > before, "NES controller moves the player");
+assert.throws(() => nes.loadROM(Uint8Array.from([0, 1, 2, 3])), /ROM|file|header/i);
+console.log("PASS: NES cartridge, rendered pixels, controller input and invalid ROM.");

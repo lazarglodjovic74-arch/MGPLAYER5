@@ -12,6 +12,7 @@ const { promisify } = require("node:util");
 const run = promisify(execFile);
 const MAX_APK = 256 * 1024 * 1024;
 const allowedDevices = /^emulator-[0-9]{4,5}$/;
+const androidPackage = /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+$/;
 const actionKeys = { back: "4", home: "3", apps: "187", up: "19", down: "20", left: "21", right: "22", enter: "23", south: "96", east: "97", start: "108", select: "109" };
 const assets = {
   "": "text/html; charset=utf-8", "windows.html": "text/html; charset=utf-8", "index.html": "text/html; charset=utf-8",
@@ -80,6 +81,12 @@ function createDesktop(config = {}) {
       .map(([serial]) => serial);
   }
 
+  async function installedApps(serial) {
+    const { stdout } = await adbCommand(["-s", serial, "shell", "pm", "list", "packages", "-3"]);
+    return stdout.split(/\r?\n/).map(line => line.trim().replace(/^package:/, ""))
+      .filter(name => androidPackage.test(name)).sort();
+  }
+
   async function install(request, serial) {
     const length = Number(request.headers["content-length"]);
     if (!Number.isInteger(length) || length < 1 || length > MAX_APK) {
@@ -138,6 +145,9 @@ function createDesktop(config = {}) {
       }
       const serial = url.searchParams.get("device");
       if (!serial || !allowedDevices.test(serial)) return json(reply, 400, { error: "Choose a local Android emulator." });
+      if (request.method === "GET" && route === "api/apps") {
+        return json(reply, 200, { apps: await installedApps(serial) });
+      }
       if (request.method === "GET" && route === "api/screen") {
         const { stdout } = await adbCommand(["-s", serial, "exec-out", "screencap", "-p"], { encoding: "buffer" });
         if (!stdout.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) throw new Error("Android display has not started yet.");
@@ -161,6 +171,14 @@ function createDesktop(config = {}) {
       }
       if (isPost && route === "api/install") {
         await install(request, serial);
+        return json(reply, 200, { ok: true });
+      }
+      if (isPost && route === "api/launch") {
+        const action = await readAction(request);
+        if (typeof action.package !== "string" || !androidPackage.test(action.package)
+          || !(await installedApps(serial)).includes(action.package)) return json(reply, 400, { error: "Choose an app installed on this device." });
+        const { stdout } = await adbCommand(["-s", serial, "shell", "monkey", "-p", action.package, "-c", "android.intent.category.LAUNCHER", "1"]);
+        if (!/Events injected: 1/.test(stdout)) throw new Error("This Android app has no launchable activity.");
         return json(reply, 200, { ok: true });
       }
       return json(reply, 404, { error: "Not found." });

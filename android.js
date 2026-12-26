@@ -42,7 +42,34 @@ function cleanupScreen() {
 function controls(active) {
   element("install-apk").disabled = !active;
   element("play-store").disabled = !active;
+  element("refresh-apps").disabled = !active;
   for (const button of buttons) button.disabled = !active;
+}
+
+async function updateApps() {
+  const library = element("android-apps");
+  const status = element("app-library-status");
+  const serial = selector.value;
+  library.replaceChildren();
+  status.textContent = serial ? "Reading installed apps…" : "Connect an Android device to see its apps.";
+  if (!serial) return;
+  try {
+    const { apps } = await (await request(deviceRoute("apps", serial))).json();
+    if (serial !== selector.value) return;
+    status.textContent = apps.length ? "Choose an app to open it here." : "Install an APK or open Google Play to add apps.";
+    for (const name of apps) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = name;
+      button.addEventListener("click", async () => {
+        try {
+          await request(deviceRoute("launch", serial), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ package: name }) });
+          message("Opened " + name + ".");
+        } catch (error) { message(error.message); }
+      });
+      library.append(button);
+    }
+  } catch (error) { if (serial === selector.value) status.textContent = error.message; }
 }
 
 async function updateStatus() {
@@ -55,7 +82,7 @@ async function updateStatus() {
       selector.replaceChildren(...(status.devices.length ? status.devices : [""]).map(serial => new Option(serial || "No device", serial)));
       if (status.devices.includes(previous)) selector.value = previous;
     }
-    if (selector.value !== lastDevice) { lastDevice = selector.value; cleanupScreen(); }
+    if (selector.value !== lastDevice) { lastDevice = selector.value; cleanupScreen(); updateApps(); }
     selector.disabled = !status.devices.length;
     element("start-device").disabled = !status.configured || status.starting || !!selector.value;
     controls(!!selector.value);
@@ -129,7 +156,8 @@ window.addEventListener("keydown", event => {
   event.preventDefault();
   sendInput({ type: "key", key: keyNames[event.code] });
 });
-selector.addEventListener("change", () => { lastDevice = selector.value; cleanupScreen(); refreshScreen(); });
+selector.addEventListener("change", () => { lastDevice = selector.value; cleanupScreen(); updateApps(); refreshScreen(); });
+element("refresh-apps").addEventListener("click", updateApps);
 element("start-device").addEventListener("click", async () => {
   try {
     await request("api/start", { method: "POST" });
@@ -155,7 +183,8 @@ element("apk").addEventListener("change", async () => {
   try {
     message("Installing " + file.name + "…");
     await request(deviceRoute("install"), { method: "POST", headers: { "Content-Type": "application/vnd.android.package-archive" }, body: file });
-    message("Installed. Open the app from the Android launcher.");
+    message("Installed. Open the app from the list.");
+    updateApps();
   } catch (error) { message(error.message); }
 });
 

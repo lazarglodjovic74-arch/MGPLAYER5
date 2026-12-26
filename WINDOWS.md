@@ -6,7 +6,7 @@ Double-click `Start-MGPlayer5-Windows.cmd` with Node.js 22 or later installed. M
 
 1. Install Android SDK Platform Tools and Android Emulator from Android Studio, then create and start a local Android virtual device in Android Studio. MGPlayer5 detects Android Emulator devices reported by ADB. If your SDK lives outside its default path, set `ANDROID_HOME` or point `adb` in the local config to your `adb.exe`.
 2. Open MGPlayer5 and select **Android**. Pick the emulator from **Connected virtual device** if multiple emulators are running.
-3. Use **Install APK** for a compatible APK you are allowed to install. Open the installed app from the Android launcher. Tap or drag the screen using your mouse or touch. Arrow keys and Enter work in apps that support Android navigation keys.
+3. Use **Install APK** for a compatible APK you are allowed to install. Open it from **Installed apps** without leaving MGPlayer5. Tap or drag the screen using your mouse or touch. Arrow keys and Enter work in apps that support Android navigation keys.
 4. **Google Play** opens the store within the Android screen when the device uses a **Google Play** system image. Catalog access and available games depend on the device, region and account.
 
 WASD and compatible Xbox-style controllers send navigation and gamepad button events to Android. This works with apps that accept those inputs. NES supports held directions and buttons on the same controller.

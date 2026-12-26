@@ -14,6 +14,8 @@ let statusInFlight = false;
 let press;
 let lastDevice = "";
 let previousGamepad = new Set();
+let frameCount = 0;
+let rateStarted = 0;
 
 function message(text) { element("android-message").textContent = text; }
 
@@ -37,6 +39,9 @@ function cleanupScreen() {
   image.removeAttribute("src");
   image.hidden = true;
   element("empty-screen").hidden = false;
+  element("screen-fps").hidden = true;
+  frameCount = 0;
+  rateStarted = 0;
 }
 
 function controls(active) {
@@ -82,6 +87,12 @@ async function updateStatus() {
       selector.replaceChildren(...(status.devices.length ? status.devices : [""]).map(serial => new Option(serial || "No device", serial)));
       if (status.devices.includes(previous)) selector.value = previous;
     }
+    for (const option of selector.options) {
+      if (!option.value) continue;
+      const avd = status.deviceNames?.[option.value];
+      if (avd) option.textContent = avd === "MGPlayer5_Play_API24" ? "MGPlayer5 Google Play" :
+        avd === "MGPlayer5_API21" ? "MGPlayer5 Android" : avd;
+    }
     if (selector.value !== lastDevice) { lastDevice = selector.value; cleanupScreen(); updateApps(); }
     selector.disabled = !status.devices.length;
     element("start-device").disabled = !status.configured || status.starting || !!selector.value;
@@ -108,9 +119,25 @@ async function refreshScreen() {
     image.hidden = false;
     element("empty-screen").hidden = true;
     if (previous) URL.revokeObjectURL(previous);
+    const now = performance.now();
+    if (!rateStarted) rateStarted = now;
+    else frameCount++;
+    if (now - rateStarted >= 1500) {
+      element("screen-fps").textContent = (1000 * frameCount / (now - rateStarted)).toFixed(1) + " capture FPS";
+      element("screen-fps").hidden = false;
+      rateStarted = now;
+      frameCount = 0;
+    }
   } catch (error) {
     if (shown && generation === screenGeneration) message(error.message);
   } finally { inFlight = false; }
+}
+
+async function screenLoop() {
+  const started = performance.now();
+  await refreshScreen();
+  const active = shown && selector.value && !document.hidden;
+  setTimeout(screenLoop, active ? Math.max(0, 66 - (performance.now() - started)) : 240);
 }
 
 function position(event) {
@@ -209,6 +236,6 @@ function pollAndroidGamepad() {
 element("android-tab").addEventListener("click", () => selectPlatform(true));
 element("retro-tab").addEventListener("click", () => selectPlatform(false));
 setInterval(updateStatus, 1600);
-setInterval(refreshScreen, 66);
 setInterval(pollAndroidGamepad, 32);
 updateStatus();
+screenLoop();

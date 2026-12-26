@@ -65,6 +65,7 @@ function createDesktop(config = {}) {
   const adb = findAdb(config);
   let emulator;
   let installPending = false;
+  const deviceNames = new Map();
   const settings = config.avd && config.emulator && config.sdk && config.avdHome &&
     [config.emulator, config.sdk, config.avdHome].every(isAbsolute) && /^[-_a-zA-Z0-9]+$/.test(config.avd) && existsSync(config.emulator);
 
@@ -79,6 +80,19 @@ function createDesktop(config = {}) {
     return stdout.split(/\r?\n/).map(line => line.trim().split(/\s+/))
       .filter(([serial, state]) => state === "device" && allowedDevices.test(serial))
       .map(([serial]) => serial);
+  }
+
+  async function identifyDevices(connected) {
+    for (const name of deviceNames.keys()) if (!connected.includes(name)) deviceNames.delete(name);
+    await Promise.all(connected.map(async serial => {
+      if (deviceNames.has(serial)) return;
+      try {
+        const { stdout } = await adbCommand(["-s", serial, "emu", "avd", "name"], { timeout: 3000 });
+        const label = stdout.split(/\r?\n/)[0].trim();
+        if (/^[A-Za-z0-9_. -]{1,80}$/.test(label) && label !== "OK") deviceNames.set(serial, label);
+      } catch { /* Keep the serial as a label if the device console is unavailable. */ }
+    }));
+    return Object.fromEntries(deviceNames);
   }
 
   async function installedApps(serial) {
@@ -129,7 +143,8 @@ function createDesktop(config = {}) {
         return reply.end(data);
       }
       if (request.method === "GET" && route === "api/status") {
-        return json(reply, 200, { adb: Boolean(adb), configured: Boolean(settings), devices: await devices(), starting: Boolean(emulator) });
+        const connected = await devices();
+        return json(reply, 200, { adb: Boolean(adb), configured: Boolean(settings), devices: connected, deviceNames: await identifyDevices(connected), starting: Boolean(emulator) });
       }
       if (isPost && route === "api/start") {
         if (!settings) throw new Error("Set up an Android virtual device first. See WINDOWS.md.");

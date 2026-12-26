@@ -3,6 +3,8 @@ nav button[aria-pressed="true"] { color: var(--accent); border-color: #61573a; }
 .android-display { min-height: 250px; padding: 10px; display: grid; place-items: center; border: 1px solid #333137; border-radius: 9px; background: #0b0b0d; }
 #android-screen { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; touch-action: none; user-select: none; }
 #empty-screen { text-align: center; padding: 14px; }
+.screen-state { display: flex; gap: 10px; align-items: center; }
+#screen-fps { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .device-label { display: grid; gap: 5px; margin-top: 9px; color: var(--muted); }
 #android-apps { display: grid; gap: 5px; margin: 8px 0; max-height: 205px; overflow: auto; }
 #android-apps button { text-align: start; overflow-wrap: anywhere; padding: 6px 8px; font-size: 13px; }

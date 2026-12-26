@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MGPlayer5 Windows</title>
+  <link rel="icon" href="mg.png" type="image/png">
+  <link rel="stylesheet" href="console.css">
+  <link rel="stylesheet" href="android.css">
+  <script src="android.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand"><img src="mg.png" width="48" height="48" alt=""><div><strong>MGPlayer5</strong><span>Windows</span></div></div>
+    <nav aria-label="Systems">
+      <button type="button" id="android-tab" aria-pressed="true">Android</button>
+      <button type="button" id="retro-tab" aria-pressed="false">NES &amp; CHIP-8</button>
+    </nav>
+  </header>
+  <main id="android-panel">
+    <div class="intro">
+      <div><h1>Android</h1><p>Play on a local Android virtual device from inside MGPlayer5.</p></div>
+      <div class="actions">
+        <button type="button" id="start-device" class="primary">Start Android</button>
+        <button type="button" id="install-apk" disabled>Install APK</button>
+        <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive" hidden>
+      </div>
+    </div>
+    <div class="console">
+      <section class="deck" aria-label="Android player">
+        <div class="display-head"><h2>Device screen</h2><span id="device-state">Connecting</span></div>
+        <div class="android-display">
+          <img id="android-screen" alt="Android device display" draggable="false" hidden>
+          <p id="empty-screen">Start a virtual Android device to begin.</p>
+        </div>
+        <p class="message" id="android-message" role="status"></p>
+      </section>
+      <aside class="controller">
+        <h2>Device</h2>
+        <label class="device-label">Connected virtual device <select id="android-device" disabled><option value="">No device</option></select></label>
+        <div class="controls">
+          <button type="button" data-android-key="back" disabled>Back</button>
+          <button type="button" data-android-key="home" disabled>Home</button>
+          <button type="button" data-android-key="apps" disabled>Recent</button>
+        </div>
+        <div class="demo-guide"><h2>Controls</h2><p>Click or swipe the screen. Supported apps can use the arrow keys and Enter.</p></div>
+      </aside>
+    </div>
+    <footer>APK files and device traffic stay on this PC.</footer>
+  </main>
+  <iframe id="retro-panel" title="NES and CHIP-8" hidden></iframe>
+</body>
+</html>

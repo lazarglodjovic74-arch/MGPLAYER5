@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#131316">
+  <title>MGPlayer5 Emulator</title>
+  <link rel="icon" href="mg.png" type="image/png">
+  <link rel="stylesheet" href="console.css">
+  <script src="chip8.js" defer></script>
+  <script src="console.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="brand">
+      <img src="mg.png" width="48" height="48" alt="">
+      <div><strong>MGPlayer5</strong><span>Emulator</span></div>
+    </div>
+    <div class="mode">CHIP-8</div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h1>Play locally</h1><p>Run CHIP-8 games on your device, even offline.</p></div>
+      <div class="actions">
+        <button id="demo" type="button">Play built-in demo</button>
+        <button id="open" class="primary" type="button">Open ROM</button>
+        <input id="file" type="file" accept=".ch8,.chip8,.rom,application/octet-stream" hidden>
+      </div>
+    </div>
+    <div class="console">
+      <section class="deck" aria-label="Emulator">
+        <div class="display-head"><h2 id="title">Ready to play</h2><span id="state">Idle</span></div>
+        <div class="screen"><canvas id="screen" width="64" height="32" aria-label="CHIP-8 game display">Game display</canvas></div>
+        <div class="controls">
+          <button id="pause" type="button" disabled>Pause</button>
+          <button id="restart" type="button" disabled>Restart</button>
+          <button id="sound" type="button" aria-pressed="false">Sound off</button>
+          <label class="profile">Profile
+            <select id="profile">
+              <option value="modern">Modern</option>
+              <option value="classic">Classic</option>
+            </select>
+          </label>
+        </div>
+        <p class="message" id="message" role="status">Choose a CHIP-8 ROM or start the built-in demo.</p>
+      </section>
+      <aside class="controller">
+        <h2>Keypad</h2>
+        <p>Use your keyboard or tap a key below.</p>
+        <div id="keypad" aria-label="CHIP-8 keypad"></div>
+        <div class="demo-guide">
+          <h2>Catch the Pulse</h2>
+          <p>Move with <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>E</kbd> and catch the falling pulses. Each catch adds a point.</p>
+        </div>
+      </aside>
+    </div>
+    <footer>CHIP-8 ROMs stay on your device.</footer>
+  </main>
+</body>
+</html>

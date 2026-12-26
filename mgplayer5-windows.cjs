@@ -101,6 +101,19 @@ function createDesktop(config = {}) {
       .filter(name => androidPackage.test(name)).sort();
   }
 
+  async function playDevice(preferred) {
+    const connected = await devices();
+    if (!connected.includes(preferred)) throw new Error("Choose a connected Android device.");
+    for (const serial of [preferred, ...connected.filter(device => device !== preferred)]) {
+      const { stdout } = await adbCommand(["-s", serial, "shell", "pm", "path", "com.android.vending"]).catch(error => {
+        if (error.stdout === "" && error.stderr === "" && error.code === 1) return { stdout: "" };
+        throw error;
+      });
+      if (stdout.includes("package:")) return serial;
+    }
+    return null;
+  }
+
   async function install(request, serial) {
     const length = Number(request.headers["content-length"]);
     if (!Number.isInteger(length) || length < 1 || length > MAX_APK) {
@@ -175,14 +188,11 @@ function createDesktop(config = {}) {
         return json(reply, 200, { ok: true });
       }
       if (isPost && route === "api/play-store") {
-        const { stdout } = await adbCommand(["-s", serial, "shell", "pm", "path", "com.android.vending"]).catch(error => {
-          if (error.stdout === "" && error.stderr === "" && error.code === 1) return { stdout: "" };
-          throw error;
-        });
-        if (!stdout.includes("package:")) return json(reply, 400, { error: "Google Play needs an Android virtual device with the Google Play system image." });
-        const result = await adbCommand(["-s", serial, "shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", "com.android.vending"]);
+        const target = await playDevice(serial);
+        if (!target) return json(reply, 400, { error: "Google Play needs an Android virtual device with the Google Play system image." });
+        const result = await adbCommand(["-s", target, "shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", "com.android.vending"]);
         if (/Error|unable to resolve/i.test(result.stdout)) throw new Error("The local Google Play app could not open.");
-        return json(reply, 200, { ok: true });
+        return json(reply, 200, { ok: true, device: target });
       }
       if (isPost && route === "api/install") {
         await install(request, serial);

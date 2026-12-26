@@ -195,7 +195,14 @@ element("start-device").addEventListener("click", async () => {
 element("install-apk").addEventListener("click", () => element("apk").click());
 element("play-store").addEventListener("click", async () => {
   try {
-    await request(deviceRoute("play-store"), { method: "POST" });
+    const { device } = await (await request(deviceRoute("play-store"), { method: "POST" })).json();
+    if (device && device !== selector.value) {
+      await updateStatus();
+      if ([...selector.options].some(option => option.value === device)) {
+        selector.value = device;
+        selector.dispatchEvent(new Event("change"));
+      }
+    }
     message("Google Play opened on the Android device.");
   } catch (error) { message(error.message); }
 });

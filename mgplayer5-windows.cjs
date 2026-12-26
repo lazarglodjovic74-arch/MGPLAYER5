@@ -12,13 +12,13 @@ const { promisify } = require("node:util");
 const run = promisify(execFile);
 const MAX_APK = 256 * 1024 * 1024;
 const allowedDevices = /^emulator-[0-9]{4,5}$/;
-const actionKeys = { back: "4", home: "3", apps: "187", up: "19", down: "20", left: "21", right: "22", enter: "23" };
+const actionKeys = { back: "4", home: "3", apps: "187", up: "19", down: "20", left: "21", right: "22", enter: "23", south: "96", east: "97", start: "108", select: "109" };
 const assets = {
   "": "text/html; charset=utf-8", "windows.html": "text/html; charset=utf-8", "index.html": "text/html; charset=utf-8",
   "console.css": "text/css; charset=utf-8", "android.css": "text/css; charset=utf-8", "mg.png": "image/png",
   "chip8.js": "text/javascript; charset=utf-8", "console.js": "text/javascript; charset=utf-8",
   "nes-demo.js": "text/javascript; charset=utf-8", "jsnes.min.js": "text/javascript; charset=utf-8",
-  "android.js": "text/javascript; charset=utf-8"
+  "android.js": "text/javascript; charset=utf-8", "gamepad-input.js": "text/javascript; charset=utf-8"
 };
 
 function findAdb(config) {
@@ -147,6 +147,16 @@ function createDesktop(config = {}) {
       if (isPost && route === "api/input") {
         const args = controllerArgs(await readAction(request));
         await adbCommand(["-s", serial, "shell", "input", ...args]);
+        return json(reply, 200, { ok: true });
+      }
+      if (isPost && route === "api/play-store") {
+        const { stdout } = await adbCommand(["-s", serial, "shell", "pm", "path", "com.android.vending"]).catch(error => {
+          if (error.stdout === "" && error.stderr === "" && error.code === 1) return { stdout: "" };
+          throw error;
+        });
+        if (!stdout.includes("package:")) return json(reply, 400, { error: "Google Play needs an Android virtual device with the Google Play system image." });
+        const result = await adbCommand(["-s", serial, "shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", "com.android.vending"]);
+        if (/Error|unable to resolve/i.test(result.stdout)) throw new Error("The local Google Play app could not open.");
         return json(reply, 200, { ok: true });
       }
       if (isPost && route === "api/install") {

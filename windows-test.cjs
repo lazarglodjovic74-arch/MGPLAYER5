@@ -7,6 +7,7 @@ const { createDesktop, controllerArgs } = require("./mgplayer5-windows.cjs");
 async function main() {
   assert.deepEqual(controllerArgs({ type: "tap", x: 10, y: 27 }), ["tap", "10", "27"]);
   assert.deepEqual(controllerArgs({ type: "key", key: "home" }), ["keyevent", "3"]);
+  assert.deepEqual(controllerArgs({ type: "key", key: "south" }), ["keyevent", "96"]);
   assert.throws(() => controllerArgs({ type: "tap", x: "$(command)", y: 0 }), /Invalid touch/);
   assert.throws(() => controllerArgs({ type: "key", key: "constructor" }), /Unsupported control/);
   const desktop = createDesktop();
@@ -22,9 +23,11 @@ async function main() {
     assert.equal(retro.status, 200);
     assert.match(retro.headers.get("content-security-policy"), /frame-ancestors 'self'/);
     assert.equal((await fetch(host + "/api/status")).status, 404);
+    assert.equal((await fetch(base + "gamepad-input.js")).status, 200);
     assert.equal((await fetch(base + "api/input?device=emulator-5554", {
       method: "POST", headers: { Origin: "https://invalid.example", "X-MGPlayer": desktop.prefix.split("/")[1] }, body: "{}"
     })).status, 403);
+    assert.equal((await fetch(base + "api/play-store?device=emulator-5554", { method: "POST" })).status, 403);
     assert.equal((await fetch(base + "api/screen?device=USB_DEVICE")).status, 400);
     const info = await (await fetch(base + "api/status")).json();
     assert.ok(Array.isArray(info.devices));

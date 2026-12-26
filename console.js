@@ -14,6 +14,8 @@ const nesKeys = [
   ["Up", "↑", "ArrowUp", "BUTTON_UP"], ["Down", "↓", "ArrowDown", "BUTTON_DOWN"],
   ["Left", "←", "ArrowLeft", "BUTTON_LEFT"], ["Right", "→", "ArrowRight", "BUTTON_RIGHT"]
 ];
+const nesAliases = { KeyW: "ArrowUp", KeyA: "ArrowLeft", KeyS: "ArrowDown", KeyD: "ArrowRight", ShiftLeft: "ShiftRight" };
+const padToNes = { south:"BUTTON_A", east:"BUTTON_B", select:"BUTTON_SELECT", start:"BUTTON_START", up:"BUTTON_UP", down:"BUTTON_DOWN", left:"BUTTON_LEFT", right:"BUTTON_RIGHT" };
 const keypadButtons = new Map();
 let emulator;
 let selected;
@@ -126,6 +128,7 @@ function frame(now) {
   lastFrame = now;
   if (running) {
     try {
+      pollGamepad();
       if (selected.system === "nes") {
         cycleBudget += elapsed * 0.0601;
         while (cycleBudget >= 1) { emulator.frame(); cycleBudget--; }
@@ -171,14 +174,27 @@ function releaseInputs() {
 
 function keyboardKey(event) {
   if (selected && selected.system === "nes") {
-    const mapping = nesKeys.find(key => key[2] === (event.code === "ShiftLeft" ? "ShiftRight" : event.code));
+    const code = nesAliases[event.code] || event.code;
+    const mapping = nesKeys.find(key => key[2] === code);
     return mapping ? jsnes.Controller[mapping[3]] : undefined;
   }
   if (selected && selected.demo) {
-    if (event.key === "ArrowLeft") return 5;
-    if (event.key === "ArrowRight") return 6;
+    if (event.key === "ArrowLeft" || event.code === "KeyA") return 5;
+    if (event.key === "ArrowRight" || event.code === "KeyD") return 6;
   }
   return keyNames[event.key.toLowerCase()];
+}
+
+function pollGamepad() {
+  if (!(selected.system === "nes" || selected.demo)) return;
+  const buttons = connectedGamepadButtons();
+  for (const [name, constant] of Object.entries(padToNes)) {
+    const key = selected.system === "nes" ? jsnes.Controller[constant] : name === "left" ? 5 : name === "right" ? 6 : undefined;
+    if (key === undefined) continue;
+    const source = "gamepad:" + name;
+    const down = buttons.has(name);
+    if (activeInputs.has(source) !== down) input(source, key, down);
+  }
 }
 
 function addKey(key, printed, physical) {

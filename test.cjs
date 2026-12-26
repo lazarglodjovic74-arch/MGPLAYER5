@@ -73,3 +73,10 @@ nes.buttonUp(1, Controller.BUTTON_RIGHT);
 assert.ok(nes.cpu.mem[0] > before, "NES controller moves the player");
 assert.throws(() => nes.loadROM(Uint8Array.from([0, 1, 2, 3])), /ROM|file|header/i);
 console.log("PASS: NES cartridge, rendered pixels, controller input and invalid ROM.");
+
+const { readGamepad } = require("./gamepad-input.js");
+const buttons = Array.from({ length: 16 }, (_, index) => ({ pressed: index === 0 || index === 15 }));
+assert.deepEqual(readGamepad([{ connected: true, mapping: "standard", buttons, axes: [0.06,-0.74] }]), new Set(["south","right","up"]));
+assert.equal(readGamepad([{ connected: false, mapping: "standard", buttons, axes: [1,1] }]).size, 0);
+assert.equal(readGamepad([{ connected: true, mapping: "standard", buttons: [], axes: [0.5,0.2] }]).size, 0);
+console.log("PASS: controller buttons, analog movement, dead zone and disconnect.");

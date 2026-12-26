@@ -5,7 +5,7 @@ const image = element("android-screen");
 const selector = element("android-device");
 const token = location.pathname.split("/")[1];
 const buttons = [...document.querySelectorAll("[data-android-key]")];
-const keyNames = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "enter", Escape: "back" };
+const keyNames = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", KeyW:"up", KeyA:"left", KeyS:"down", KeyD:"right", Enter: "enter", Escape: "back" };
 let shown = true;
 let imageUrl;
 let screenGeneration = 0;
@@ -13,6 +13,7 @@ let inFlight = false;
 let statusInFlight = false;
 let press;
 let lastDevice = "";
+let previousGamepad = new Set();
 
 function message(text) { element("android-message").textContent = text; }
 
@@ -40,6 +41,7 @@ function cleanupScreen() {
 
 function controls(active) {
   element("install-apk").disabled = !active;
+  element("play-store").disabled = !active;
   for (const button of buttons) button.disabled = !active;
 }
 
@@ -123,9 +125,9 @@ image.addEventListener("pointercancel", () => { press = null; });
 for (const button of buttons) button.addEventListener("click", () => sendInput({ type: "key", key: button.dataset.androidKey }));
 window.addEventListener("keydown", event => {
   if (!shown || !selector.value || event.repeat || event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|SELECT|BUTTON)$/.test(event.target.tagName)) return;
-  if (!Object.hasOwn(keyNames, event.key)) return;
+  if (!Object.hasOwn(keyNames, event.code)) return;
   event.preventDefault();
-  sendInput({ type: "key", key: keyNames[event.key] });
+  sendInput({ type: "key", key: keyNames[event.code] });
 });
 selector.addEventListener("change", () => { lastDevice = selector.value; cleanupScreen(); refreshScreen(); });
 element("start-device").addEventListener("click", async () => {
@@ -136,6 +138,12 @@ element("start-device").addEventListener("click", async () => {
   } catch (error) { message(error.message); }
 });
 element("install-apk").addEventListener("click", () => element("apk").click());
+element("play-store").addEventListener("click", async () => {
+  try {
+    await request(deviceRoute("play-store"), { method: "POST" });
+    message("Google Play opened on the Android device.");
+  } catch (error) { message(error.message); }
+});
 element("apk").addEventListener("change", async () => {
   const picker = element("apk");
   const file = picker.files[0];
@@ -161,8 +169,17 @@ function selectPlatform(android) {
   element("android-tab").setAttribute("aria-pressed", String(android));
   element("retro-tab").setAttribute("aria-pressed", String(!android));
 }
+
+function pollAndroidGamepad() {
+  const next = shown && selector.value && !document.hidden ? connectedGamepadButtons() : new Set();
+  for (const key of next) {
+    if (!previousGamepad.has(key)) sendInput({ type: "key", key });
+  }
+  previousGamepad = next;
+}
 element("android-tab").addEventListener("click", () => selectPlatform(true));
 element("retro-tab").addEventListener("click", () => selectPlatform(false));
 setInterval(updateStatus, 1600);
-setInterval(refreshScreen, 100);
+setInterval(refreshScreen, 66);
+setInterval(pollAndroidGamepad, 32);
 updateStatus();

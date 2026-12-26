@@ -8,7 +8,7 @@ On Windows, `Start-MGPlayer5-Windows.cmd` opens the local desktop edition. It ca
 
 1. Select **CHIP-8 demo** for *Catch the Pulse* or **NES demo** for *Color Courier*. Both built-in games are original.
 2. Select **Open ROM** to load an uncompressed NES file (`.nes`, up to 8 MB) or a CHIP-8 file (`.ch8`, `.chip8` or `.rom`, up to 3,584 bytes) that you have permission to use.
-3. Use the displayed keypad or controller. For NES, use the arrows, X and Z, Enter and Shift. For CHIP-8, use `1234 QWER ASDF ZXCV`. The CHIP-8 **Profile** setting changes shift and memory-transfer behavior.
+3. Use the displayed keypad or controller. For NES, move with WASD, arrows, or a compatible Xbox-style controller. Use X and Z for the NES buttons, Enter for Start and Shift for Select. For CHIP-8, use `1234 QWER ASDF ZXCV`. The CHIP-8 **Profile** setting changes shift and memory-transfer behavior.
 
 The web player supports compatible NES cartridges and original CHIP-8. Android uses the Windows companion with a local virtual device. PlayStation and Nintendo Switch are outside the scope of this release. Compatibility varies by ROM or Android app.
 

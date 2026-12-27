@@ -222,15 +222,21 @@ element("apk").addEventListener("change", async () => {
   } catch (error) { message(error.message); }
 });
 
-function selectPlatform(android) {
+function selectPlatform(platform) {
+  const android = platform === "android";
+  const retroSelected = platform === "retro";
+  if (shown && !android) cleanupScreen();
   shown = android;
   element("android-panel").hidden = !android;
+  element("console-panel").hidden = platform !== "console";
   const retro = element("retro-panel");
-  retro.hidden = android;
-  if (android) { retro.removeAttribute("src"); updateStatus(); }
-  else { cleanupScreen(); retro.src = "index.html"; }
+  retro.hidden = !retroSelected;
+  if (!retroSelected) retro.removeAttribute("src");
+  else if (!retro.hasAttribute("src")) retro.src = "index.html";
+  if (android) updateStatus();
   element("android-tab").setAttribute("aria-pressed", String(android));
-  element("retro-tab").setAttribute("aria-pressed", String(!android));
+  element("retro-tab").setAttribute("aria-pressed", String(retroSelected));
+  element("console-tab").setAttribute("aria-pressed", String(platform === "console"));
 }
 
 function pollAndroidGamepad() {
@@ -240,8 +246,8 @@ function pollAndroidGamepad() {
   }
   previousGamepad = next;
 }
-element("android-tab").addEventListener("click", () => selectPlatform(true));
-element("retro-tab").addEventListener("click", () => selectPlatform(false));
+for (const platform of ["android", "retro", "console"])
+  element(platform + "-tab").addEventListener("click", () => selectPlatform(platform));
 setInterval(updateStatus, 1600);
 setInterval(pollAndroidGamepad, 32);
 updateStatus();

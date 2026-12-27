@@ -18,12 +18,17 @@ async function main() {
   try {
     const home = await fetch(base);
     assert.equal(home.status, 200);
-    assert.match(await home.text(), /Device screen/);
+    const html = await home.text();
+    assert.match(html, /Device screen/);
+    assert.match(html, /data-console="ps4"/);
+    assert.match(html, /data-console="xbox"/);
     const retro = await fetch(base + "index.html");
     assert.equal(retro.status, 200);
     assert.match(retro.headers.get("content-security-policy"), /frame-ancestors 'self'/);
     assert.equal((await fetch(host + "/api/status")).status, 404);
     assert.equal((await fetch(base + "gamepad-input.js")).status, 200);
+    assert.equal((await fetch(base + "console-hub.js")).status, 200);
+    assert.equal((await fetch(base + "console-hub.css")).status, 200);
     assert.equal((await fetch(base + "api/input?device=emulator-5554", {
       method: "POST", headers: { Origin: "https://invalid.example", "X-MGPlayer": desktop.prefix.split("/")[1] }, body: "{}"
     })).status, 403);

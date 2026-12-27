@@ -1,0 +1,35 @@
+.console-systems { justify-content: flex-start; margin-bottom: 15px; }
+.console-systems button { min-width: 80px; }
+.console-hero {
+  --tone: #23468f;
+  background: radial-gradient(ellipse at 95% 15%,var(--tone),transparent 79%), #1b1c24;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-height: 174px;
+  padding: 24px;
+  margin-bottom: 15px;
+}
+.console-hero[data-theme="ps5"] { --tone: #514297; }
+.console-hero[data-theme="switch"] { --tone: #8e293d; }
+.console-hero[data-theme="xbox"] { --tone: #235743; }
+.console-hero p { margin-top: 8px; }
+.runtime-state { color: #fff2a8; border: 1px solid #6a6040; border-radius: 7px; padding: 5px 9px; font-size: 13px; background: #211d17; }
+.console-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 14px; }
+.console-buttons { display: flex; flex-wrap: wrap; gap: 7px; margin: 13px 0; }
+.console-buttons button { min-width: 53px; }
+.console-buttons button.active { color: #171717; background: var(--accent); border-color: var(--accent); }
+#console-input-status { min-height: 25px; color: var(--accent); }
+#pointer-test { height: 142px; position: relative; margin: 10px 0 7px; border: 1px solid var(--line); border-radius: 8px;
+  background: repeating-linear-gradient(90deg,#22222a 0 1px,transparent 1px 20px), repeating-linear-gradient(#22222a 0 1px,#131318 1px 20px);
+  cursor: crosshair; overflow: hidden; touch-action: none; }
+#pointer-cursor { position: absolute; width: 14px; height: 14px; border: 2px solid var(--accent); border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+#pointer-test.pressed #pointer-cursor { background: var(--accent); }
+#console-availability { margin-top: 14px; }
+#console-games { padding-left: 19px; margin-bottom: 0; }
+#console-games li + li { margin-top: 4px; }
+@media (max-width: 700px) { .console-layout { grid-template-columns: minmax(0,1fr); } .console-hero { min-height: 145px; } }

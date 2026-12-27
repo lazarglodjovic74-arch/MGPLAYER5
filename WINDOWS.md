@@ -28,3 +28,7 @@ This player displays Android frames and sends touch controls via ADB. It does no
 ## NES and CHIP-8
 
 Open **NES & CHIP-8** in the same window, or open `index.html` directly. Both cores work without the Windows companion.
+
+## Console profiles
+
+Select **Consoles** for the separate PS4, PS5, Switch and Xbox menus. **Input test** shows WASD, arrow keys and standard controller button activity. **Mouse test** displays pointer position and clicks. These profiles provide input diagnostics. Game engines and console storefronts are unavailable in these profiles.

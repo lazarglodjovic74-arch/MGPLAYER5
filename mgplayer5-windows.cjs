@@ -19,7 +19,8 @@ const assets = {
   "console.css": "text/css; charset=utf-8", "android.css": "text/css; charset=utf-8", "mg.png": "image/png",
   "chip8.js": "text/javascript; charset=utf-8", "console.js": "text/javascript; charset=utf-8",
   "nes-demo.js": "text/javascript; charset=utf-8", "jsnes.min.js": "text/javascript; charset=utf-8",
-  "android.js": "text/javascript; charset=utf-8", "gamepad-input.js": "text/javascript; charset=utf-8"
+  "android.js": "text/javascript; charset=utf-8", "gamepad-input.js": "text/javascript; charset=utf-8",
+  "console-hub.css": "text/css; charset=utf-8", "console-hub.js": "text/javascript; charset=utf-8"
 };
 
 function findAdb(config) {

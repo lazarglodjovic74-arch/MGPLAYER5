@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="android.css">
   <link rel="stylesheet" href="console-hub.css">
   <script src="gamepad-input.js" defer></script>
+  <script src="android-keyboard.js" defer></script>
   <script src="android.js" defer></script>
   <script src="console-hub.js" defer></script>
 </head>
@@ -26,16 +27,25 @@
       <div><h1>Android</h1><p>Play on a local Android virtual device from inside MGPlayer5.</p></div>
       <div class="actions">
         <button type="button" id="start-device" class="primary">Start Android</button>
-        <button type="button" id="play-store" disabled>Google Play</button>
-        <button type="button" id="install-apk" disabled>Install APK</button>
         <input type="file" id="apk" accept=".apk,application/vnd.android.package-archive" hidden>
       </div>
     </div>
+    <section class="android-actions" aria-label="Get and play Android games">
+      <button type="button" class="store-card primary" id="play-store" disabled>
+        <strong>Google Play</strong><span>Sign in and install games in the Android screen</span>
+      </button>
+      <button type="button" class="store-card" id="roblox-store" disabled>
+        <strong>Find Roblox</strong><span>Open the official Play Store listing</span>
+      </button>
+      <button type="button" class="store-card" id="install-apk" disabled>
+        <strong>Install APK</strong><span>Choose a compatible local app</span>
+      </button>
+    </section>
     <div class="console">
       <section class="deck" aria-label="Android player">
         <div class="display-head"><h2>Device screen</h2><div class="screen-state"><span id="screen-fps" hidden></span><span id="device-state">Connecting</span></div></div>
         <div class="android-display">
-          <img id="android-screen" alt="Android device display" draggable="false" hidden>
+          <img id="android-screen" alt="Android device display" draggable="false" tabindex="0" hidden>
           <p id="empty-screen">Start a virtual Android device to begin.</p>
         </div>
         <p class="message" id="android-message" role="status"></p>
@@ -47,6 +57,7 @@
           <button type="button" data-android-key="back" disabled>Back</button>
           <button type="button" data-android-key="home" disabled>Home</button>
           <button type="button" data-android-key="apps" disabled>Recent</button>
+          <button type="button" id="android-typing" aria-pressed="false" disabled>Typing mode</button>
         </div>
         <div class="demo-guide">
           <h2>Installed apps</h2>
@@ -54,7 +65,7 @@
           <div id="android-apps"></div>
           <button type="button" id="refresh-apps" disabled>Refresh apps</button>
         </div>
-        <div class="demo-guide"><h2>Controls</h2><p>Click or swipe the screen. Apps with Android key support can also use WASD, arrow keys, or a connected controller.</p></div>
+        <div class="demo-guide"><h2>Controls</h2><p>Click or swipe the screen. Use Typing mode for Play Store fields and WASD for games that support Android key input.</p></div>
       </aside>
     </div>
     <footer>APK files and device traffic stay on this PC.</footer>
@@ -89,11 +100,6 @@
         <p class="message" id="mouse-status">Move or click inside the area.</p>
       </section>
     </div>
-    <section id="console-availability" class="deck" aria-labelledby="availability-title">
-      <h2 id="availability-title">Game availability</h2>
-      <p class="message">These titles run on supported consoles. Installing and playing them in MGPlayer5 requires a compatible game engine or console connection.</p>
-      <ul id="console-games"></ul>
-    </section>
   </main>
   <iframe id="retro-panel" title="NES and CHIP-8" hidden></iframe>
 </body>

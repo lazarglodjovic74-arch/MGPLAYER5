@@ -10,12 +10,21 @@ let shown = true;
 let imageUrl;
 let screenGeneration = 0;
 let inFlight = false;
-let statusInFlight = false;
+let statusRequest;
 let press;
 let lastDevice = "";
 let previousGamepad = new Set();
 let frameCount = 0;
 let rateStarted = 0;
+let storeBusy = false;
+let storeAvailable = false;
+let storeGeneration = 0;
+let appsGeneration = 0;
+let appsFingerprint = "";
+let typing = false;
+let typingQueue = Promise.resolve();
+let typingPending = 0;
+const knownAppNames = { "com.roblox.client": "Roblox", "org.secuso.privacyfriendly2048": "2048 (Privacy Friendly)" };
 
 function message(text) { element("android-message").textContent = text; }
 
@@ -46,63 +55,86 @@ function cleanupScreen() {
 
 function controls(active) {
   element("install-apk").disabled = !active;
-  element("play-store").disabled = !active;
+  element("android-typing").disabled = !active;
+  for (const id of ["play-store", "roblox-store"]) element(id).disabled = !storeAvailable || storeBusy;
   element("refresh-apps").disabled = !active;
   for (const button of buttons) button.disabled = !active;
 }
 
-async function updateApps() {
+async function updateApps(quiet = false) {
   const library = element("android-apps");
   const status = element("app-library-status");
   const serial = selector.value;
-  library.replaceChildren();
-  status.textContent = serial ? "Reading installed apps…" : "Connect an Android device to see its apps.";
+  const generation = ++appsGeneration;
+  if (!quiet) {
+    library.replaceChildren();
+    appsFingerprint = "";
+    status.textContent = serial ? "Reading installed apps…" : "Connect an Android device to see its apps.";
+  }
   if (!serial) return;
   try {
     const { apps } = await (await request(deviceRoute("apps", serial))).json();
-    if (serial !== selector.value) return;
+    if (serial !== selector.value || generation !== appsGeneration) return;
+    const fingerprint = serial + ":" + apps.join("|");
+    if (fingerprint === appsFingerprint) return;
+    appsFingerprint = fingerprint;
+    library.replaceChildren();
     status.textContent = apps.length ? "Choose an app to open it here." : "Install an APK or open Google Play to add apps.";
     for (const name of apps) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = name;
+      const label = knownAppNames[name] || name;
+      button.textContent = label;
+      if (label !== name) {
+        const id = document.createElement("small");
+        id.textContent = name;
+        button.append(id);
+      }
       button.addEventListener("click", async () => {
         try {
           await request(deviceRoute("launch", serial), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ package: name }) });
-          message("Opened " + name + ".");
+          message("Opened " + label + ".");
         } catch (error) { message(error.message); }
       });
       library.append(button);
     }
-  } catch (error) { if (serial === selector.value) status.textContent = error.message; }
+  } catch (error) {
+    if (!quiet && serial === selector.value && generation === appsGeneration) status.textContent = error.message;
+  }
 }
 
-async function updateStatus() {
-  if (!shown || statusInFlight) return;
-  statusInFlight = true;
+function updateStatus() {
+  if (!shown) return Promise.resolve();
+  if (!statusRequest) statusRequest = readAndroidStatus().finally(() => { statusRequest = undefined; });
+  return statusRequest;
+}
+
+async function readAndroidStatus() {
   try {
     const status = await (await request("api/status")).json();
+    if (!shown) return;
     if (status.devices.join("|") !== [...selector.options].map(option => option.value).filter(Boolean).join("|")) {
       const previous = selector.value;
       selector.replaceChildren(...(status.devices.length ? status.devices : [""]).map(serial => new Option(serial || "No device", serial)));
       if (status.devices.includes(previous)) selector.value = previous;
+      else if (status.configuredDevice) selector.value = status.configuredDevice;
     }
     for (const option of selector.options) {
       if (!option.value) continue;
       const avd = status.deviceNames?.[option.value];
-      if (avd) option.textContent = avd === "MGPlayer5_Play_API24" ? "MGPlayer5 Google Play" :
-        avd === "MGPlayer5_API21" ? "MGPlayer5 Android" : avd;
+      if (avd) option.textContent = { MGPlayer5_Play_API30: "Google Play • Android 11", MGPlayer5_Play_API24: "Google Play • Android 7",
+        MGPlayer5_API21: "MGPlayer5 Android" }[avd] || avd;
     }
     if (selector.value !== lastDevice) { lastDevice = selector.value; cleanupScreen(); updateApps(); }
     selector.disabled = !status.devices.length;
     element("start-device").disabled = !status.configured || status.starting || !!selector.value;
+    storeAvailable = status.adb && (status.configured || status.devices.length > 0);
     controls(!!selector.value);
     element("device-state").textContent = selector.value ? "Connected" : status.starting ? "Starting" : "Offline";
     if (!status.adb) message("Android Platform Tools are missing. See WINDOWS.md in the Windows package.");
     else if (!status.configured && !selector.value) message("Start your Android Studio virtual device, or configure one using WINDOWS.md.");
-    else if (status.starting && !selector.value) message("Waiting for the virtual Android device to finish starting.");
-  } catch (error) { message(error.message); }
-  finally { statusInFlight = false; }
+    else if (status.starting && !selector.value && !storeBusy) message("Waiting for the virtual Android device to finish starting.");
+  } catch (error) { if (shown) message(error.message); }
 }
 
 async function refreshScreen() {
@@ -162,6 +194,7 @@ image.addEventListener("pointerdown", event => {
   if (event.button !== 0 || press) return;
   const from = position(event);
   if (!from) return;
+  image.focus({ preventScroll: true });
   image.setPointerCapture(event.pointerId);
   press = { id: event.pointerId, serial: selector.value, from, time: performance.now() };
 });
@@ -178,13 +211,33 @@ image.addEventListener("pointerup", event => {
 image.addEventListener("pointercancel", () => { press = null; });
 for (const button of buttons) button.addEventListener("click", () => sendInput({ type: "key", key: button.dataset.androidKey }));
 window.addEventListener("keydown", event => {
-  if (!shown || !selector.value || event.repeat || event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|SELECT|BUTTON)$/.test(event.target.tagName)) return;
+  if (!shown || !selector.value || event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|SELECT|BUTTON)$/.test(event.target.tagName)) return;
+  if (typing) {
+    if (event.target !== image) return;
+    const key = androidTypingKey(event.key);
+    if (!key) return;
+    event.preventDefault();
+    if (typingPending >= 32) return;
+    const serial = selector.value;
+    typingPending++;
+    typingQueue = typingQueue.then(async () => {
+      if (typing && shown && selector.value === serial) await sendInput({ type: "typing", ...key });
+    }).finally(() => { typingPending--; });
+    return;
+  }
+  if (event.repeat) return;
   if (!Object.hasOwn(keyNames, event.code)) return;
   event.preventDefault();
   sendInput({ type: "key", key: keyNames[event.code] });
 });
 selector.addEventListener("change", () => { lastDevice = selector.value; cleanupScreen(); updateApps(); refreshScreen(); });
-element("refresh-apps").addEventListener("click", updateApps);
+element("refresh-apps").addEventListener("click", () => updateApps());
+element("android-typing").addEventListener("click", () => {
+  typing = !typing;
+  element("android-typing").setAttribute("aria-pressed", String(typing));
+  if (typing) image.focus({ preventScroll: true });
+  message(typing ? "Typing mode is on. Click an Android text field, then use your keyboard." : "Game controls are on.");
+});
 element("start-device").addEventListener("click", async () => {
   try {
     await request("api/start", { method: "POST" });
@@ -193,19 +246,46 @@ element("start-device").addEventListener("click", async () => {
   } catch (error) { message(error.message); }
 });
 element("install-apk").addEventListener("click", () => element("apk").click());
-element("play-store").addEventListener("click", async () => {
+async function openAndroidStore(product) {
+  if (storeBusy) return;
+  const generation = ++storeGeneration;
+  storeBusy = true;
+  controls(!!selector.value);
   try {
-    const { device } = await (await request(deviceRoute("play-store"), { method: "POST" })).json();
+    const params = new URLSearchParams();
+    if (selector.value) params.set("device", selector.value);
+    if (product) params.set("product", product);
+    let device;
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const response = await request("api/play-store?" + params, { method: "POST" });
+      const result = await response.json();
+      if (generation !== storeGeneration) return;
+      if (!result.pending) { device = result.device; break; }
+      message("Starting the Android device for Google Play…");
+      params.set("start", "no");
+      await new Promise(resolve => setTimeout(resolve, 2300));
+      if (generation !== storeGeneration) return;
+    }
+    if (!device) throw new Error("Android is still starting. Open Google Play again once it is ready.");
     if (device && device !== selector.value) {
       await updateStatus();
+      if (generation !== storeGeneration) return;
       if ([...selector.options].some(option => option.value === device)) {
         selector.value = device;
         selector.dispatchEvent(new Event("change"));
       }
     }
-    message("Google Play opened on the Android device.");
-  } catch (error) { message(error.message); }
-});
+    message(product ? "Roblox opened in Google Play. Sign in if prompted." : "Google Play opened. Sign in on the Android screen to install games.");
+  } catch (error) { if (generation === storeGeneration) message(error.message); }
+  finally {
+    if (generation === storeGeneration) {
+      storeBusy = false;
+      controls(!!selector.value);
+    }
+  }
+}
+element("play-store").addEventListener("click", () => openAndroidStore(null));
+element("roblox-store").addEventListener("click", () => openAndroidStore("roblox"));
 element("apk").addEventListener("change", async () => {
   const picker = element("apk");
   const file = picker.files[0];
@@ -225,7 +305,13 @@ element("apk").addEventListener("change", async () => {
 function selectPlatform(platform) {
   const android = platform === "android";
   const retroSelected = platform === "retro";
-  if (shown && !android) cleanupScreen();
+  if (shown && !android) {
+    cleanupScreen();
+    storeGeneration++;
+    storeBusy = false;
+    typing = false;
+    element("android-typing").setAttribute("aria-pressed", "false");
+  }
   shown = android;
   element("android-panel").hidden = !android;
   element("console-panel").hidden = platform !== "console";
@@ -249,6 +335,9 @@ function pollAndroidGamepad() {
 for (const platform of ["android", "retro", "console"])
   element(platform + "-tab").addEventListener("click", () => selectPlatform(platform));
 setInterval(updateStatus, 1600);
+setInterval(() => {
+  if (shown && selector.value && !document.hidden) updateApps(true);
+}, 10000);
 setInterval(pollAndroidGamepad, 32);
 updateStatus();
 screenLoop();

@@ -1,5 +1,16 @@
 nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 nav button[aria-pressed="true"] { color: var(--accent); border-color: #61573a; }
+.android-actions {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.store-card { min-height: 84px; text-align: start; padding: 12px; }
+.store-card strong { display: block; font-size: 17px; }
+.store-card span { display: block; font-size: 12px; line-height: 1.4; opacity: .86; }
+#android-apps button small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+@media (max-width: 580px) { .android-actions { grid-template-columns: minmax(0,1fr); } }
 .android-display { min-height: 250px; padding: 10px; display: grid; place-items: center; border: 1px solid #333137; border-radius: 9px; background: #0b0b0d; }
 #android-screen { display: block; max-width: 100%; max-height: 68vh; object-fit: contain; touch-action: none; user-select: none; }
 #empty-screen { text-align: center; padding: 14px; }

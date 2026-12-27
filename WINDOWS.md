@@ -7,7 +7,8 @@ Double-click `Start-MGPlayer5-Windows.cmd` with Node.js 22 or later installed. M
 1. Install Android SDK Platform Tools and Android Emulator from Android Studio, then create and start a local Android virtual device in Android Studio. MGPlayer5 detects Android Emulator devices reported by ADB. If your SDK lives outside its default path, set `ANDROID_HOME` or point `adb` in the local config to your `adb.exe`.
 2. Open MGPlayer5 and select **Android**. Pick the emulator from **Connected virtual device** if multiple emulators are running.
 3. Use **Install APK** for a compatible APK you are allowed to install. Open it from **Installed apps** without leaving MGPlayer5. Tap or drag the screen using your mouse or touch. Arrow keys and Enter work in apps that support Android navigation keys.
-4. **Google Play** opens the store within the Android screen and selects a connected device that includes Play Store. Catalog access and available games depend on the device, region and account.
+4. **Google Play** opens the official store in the Android screen. MGPlayer5 selects a connected Play device or starts the configured virtual device. Sign in on the Android screen, install a compatible game, and choose **Refresh apps** to get it in the launcher. **Find Roblox** opens the official listing in the same device. Catalog access depends on Android version, hardware compatibility, region and account.
+5. To enter text, select **Typing mode**, click a field on the Android screen and type with your PC keyboard. Turn it off to restore WASD game controls. Typing mode sends key events only to the local Android Emulator.
 
 WASD and compatible Xbox-style controllers send navigation and gamepad button events to Android. This works with apps that accept those inputs. NES supports held directions and buttons on the same controller.
 

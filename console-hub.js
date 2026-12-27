@@ -1,14 +1,10 @@
 "use strict";
 
 const consoleProfiles = {
-  ps4: { name: "PlayStation 4", text: "PS4 navigation and controller layout", south: "Cross", east: "Circle", west: "Square", north: "Triangle", select: "Share", start: "Options",
-    titles: ["Roblox · available on PS4"] },
-  ps5: { name: "PlayStation 5", text: "PS5 navigation and controller layout", south: "Cross", east: "Circle", west: "Square", north: "Triangle", select: "Create", start: "Options",
-    titles: ["Roblox · available on PS5", "Grand Theft Auto VI · PS5 purchase"] },
-  switch: { name: "Nintendo Switch", text: "Switch navigation and controller layout", south: "B", east: "A", west: "Y", north: "X", select: "Minus", start: "Plus",
-    titles: ["A compatible Switch engine is required before games can be imported here."] },
-  xbox: { name: "Xbox", text: "Xbox navigation and controller layout", south: "A", east: "B", west: "X", north: "Y", select: "View", start: "Menu",
-    titles: ["Roblox · available on Xbox", "Grand Theft Auto VI · Xbox Series X|S purchase"] }
+  ps4: { name: "PlayStation 4", text: "PS4 navigation and controller layout", south: "Cross", east: "Circle", west: "Square", north: "Triangle", select: "Share", start: "Options" },
+  ps5: { name: "PlayStation 5", text: "PS5 navigation and controller layout", south: "Cross", east: "Circle", west: "Square", north: "Triangle", select: "Create", start: "Options" },
+  switch: { name: "Nintendo Switch", text: "Switch navigation and controller layout", south: "B", east: "A", west: "Y", north: "X", select: "Minus", start: "Plus" },
+  xbox: { name: "Xbox", text: "Xbox navigation and controller layout", south: "A", east: "B", west: "X", north: "Y", select: "View", start: "Menu" }
 };
 
 const consoleActions = [
@@ -79,11 +75,6 @@ if (typeof document !== "undefined") {
       button.textContent = profile[name] || label;
       button.setAttribute("aria-label", "Test " + button.textContent);
     }
-    find("console-games").replaceChildren(...profile.titles.map(title => {
-      const item = document.createElement("li");
-      item.textContent = title;
-      return item;
-    }));
   }
 
   for (const [name] of consoleActions) {

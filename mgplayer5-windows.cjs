@@ -9,6 +9,7 @@ const { join, isAbsolute } = require("node:path");
 const { tmpdir } = require("node:os");
 const { pipeline } = require("node:stream/promises");
 const { promisify } = require("node:util");
+const { androidTextKeys } = require("./android-keyboard.js");
 const run = promisify(execFile);
 const MAX_APK = 256 * 1024 * 1024;
 const allowedDevices = /^emulator-[0-9]{4,5}$/;
@@ -20,6 +21,7 @@ const assets = {
   "chip8.js": "text/javascript; charset=utf-8", "console.js": "text/javascript; charset=utf-8",
   "nes-demo.js": "text/javascript; charset=utf-8", "jsnes.min.js": "text/javascript; charset=utf-8",
   "android.js": "text/javascript; charset=utf-8", "gamepad-input.js": "text/javascript; charset=utf-8",
+  "android-keyboard.js": "text/javascript; charset=utf-8",
   "console-hub.css": "text/css; charset=utf-8", "console-hub.js": "text/javascript; charset=utf-8"
 };
 
@@ -60,6 +62,16 @@ function controllerArgs(action) {
   throw new Error("Unsupported control.");
 }
 
+const androidEditingKeys = { 1: 111, 14: 67, 15: 61, 28: 66, 57: 62, 102: 122, 103: 19, 105: 21, 106: 22, 107: 123, 108: 20, 111: 112 };
+
+function keyboardCommand(action) {
+  if (!Number.isInteger(action.code) || typeof action.shift !== "boolean") throw new Error("Unsupported Android typing key.");
+  const char = androidTextKeys.get(`${action.code}:${action.shift}`);
+  if (char) return `input text '${char === "'" ? "'\\''" : char}'`;
+  if (!action.shift && Object.hasOwn(androidEditingKeys, action.code)) return `input keyevent ${androidEditingKeys[action.code]}`;
+  throw new Error("Unsupported Android typing key.");
+}
+
 function createDesktop(config = {}) {
   const token = randomBytes(24).toString("hex");
   const prefix = "/" + token + "/";
@@ -70,7 +82,7 @@ function createDesktop(config = {}) {
   const settings = config.avd && config.emulator && config.sdk && config.avdHome &&
     [config.emulator, config.sdk, config.avdHome].every(isAbsolute) && /^[-_a-zA-Z0-9]+$/.test(config.avd) && existsSync(config.emulator);
 
-  async function adbCommand(args, options = {}) {
+  function adbCommand(args, options = {}) {
     if (!adb) throw new Error("Android Platform Tools (adb.exe) are missing. See WINDOWS.md.");
     return run(adb, args, { windowsHide: true, timeout: 10000, maxBuffer: 18 * 1024 * 1024, ...options });
   }
@@ -98,21 +110,68 @@ function createDesktop(config = {}) {
 
   async function installedApps(serial) {
     const { stdout } = await adbCommand(["-s", serial, "shell", "pm", "list", "packages", "-3"]);
-    return stdout.split(/\r?\n/).map(line => line.trim().replace(/^package:/, ""))
+    const packages = stdout.split(/\r?\n/).map(line => line.trim().replace(/^package:/, ""))
       .filter(name => androidPackage.test(name)).sort();
+    if (!packages.length) return packages;
+    try {
+      const result = await adbCommand(["-s", serial, "shell", "cmd", "package", "query-activities",
+        "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"]);
+      const launchable = new Set(result.stdout.split(/\r?\n/).map(line => line.trim().split("/")[0]).filter(name => androidPackage.test(name)));
+      return launchable.size ? packages.filter(name => launchable.has(name)) : packages;
+    } catch { return packages; }
   }
 
-  async function playDevice(preferred) {
-    const connected = await devices();
-    if (!connected.includes(preferred)) throw new Error("Choose a connected Android device.");
-    for (const serial of [preferred, ...connected.filter(device => device !== preferred)]) {
+  async function playDevice(connected, preferred, configured, product) {
+    const ordered = [...new Set([preferred, configured, ...connected])].filter(device => connected.includes(device));
+    for (const serial of ordered) {
+      if (product === "roblox") {
+        const { stdout } = await adbCommand(["-s", serial, "shell", "getprop", "ro.build.version.sdk"]);
+        if (Number(stdout.trim()) < 26) continue;
+      }
       const { stdout } = await adbCommand(["-s", serial, "shell", "pm", "path", "com.android.vending"]).catch(error => {
-        if (error.stdout === "" && error.stderr === "" && error.code === 1) return { stdout: "" };
+        if (error.code === 1) return { stdout: "" };
         throw error;
       });
       if (stdout.includes("package:")) return serial;
     }
     return null;
+  }
+
+  function startConfiguredDevice() {
+    if (!settings || !adb) return false;
+    if (!emulator) {
+      const gpu = config.gpu === "host" ? "host" : "swiftshader_indirect";
+      emulator = spawn(config.emulator, ["-avd", config.avd, "-no-window", "-no-snapshot", "-gpu", gpu, "-no-audio"], {
+        windowsHide: true, stdio: "ignore", env: { ...process.env, ANDROID_HOME: config.sdk, ANDROID_AVD_HOME: config.avdHome }
+      });
+      emulator.once("error", () => { emulator = null; });
+      emulator.once("exit", () => { emulator = null; });
+    }
+    return true;
+  }
+
+  async function openPlayStore(preferred, product, allowStart, reply) {
+    const connected = await devices();
+    const names = await identifyDevices(connected);
+    const configured = connected.find(serial => names[serial] === config.avd);
+    const target = await playDevice(connected, preferred, configured, product);
+    if (!target) {
+      if (configured) {
+        const { stdout } = await adbCommand(["-s", configured, "shell", "getprop", "sys.boot_completed"]);
+        if (stdout.trim() !== "1") return json(reply, 202, { pending: true });
+      } else if (emulator || (allowStart && startConfiguredDevice())) {
+        return json(reply, 202, { pending: true });
+      }
+      const error = product === "roblox" ? "Roblox needs a Google Play device running Android 8 or newer." :
+        "Google Play needs an Android virtual device with a Google Play system image.";
+      return json(reply, 400, { error });
+    }
+    const args = product === "roblox"
+      ? ["-a", "android.intent.action.VIEW", "-d", "'market://details?id=com.roblox.client'"]
+      : ["-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER"];
+    const result = await adbCommand(["-s", target, "shell", "am", "start", ...args, "-p", "com.android.vending"]);
+    if (/Error|unable to resolve/i.test(result.stdout)) throw new Error("The local Google Play app could not open.");
+    return json(reply, 200, { ok: true, device: target });
   }
 
   async function install(request, serial) {
@@ -158,21 +217,23 @@ function createDesktop(config = {}) {
       }
       if (request.method === "GET" && route === "api/status") {
         const connected = await devices();
-        return json(reply, 200, { adb: Boolean(adb), configured: Boolean(settings), devices: connected, deviceNames: await identifyDevices(connected), starting: Boolean(emulator) });
+        const names = await identifyDevices(connected);
+        const configuredDevice = connected.find(serial => names[serial] === config.avd) || null;
+        return json(reply, 200, { adb: Boolean(adb), configured: Boolean(settings), configuredDevice,
+          devices: connected, deviceNames: names, starting: Boolean(emulator) && !configuredDevice });
       }
       if (isPost && route === "api/start") {
         if (!settings) throw new Error("Set up an Android virtual device first. See WINDOWS.md.");
         if ((await devices()).length) return json(reply, 200, { started: false });
-        if (!emulator) {
-          emulator = spawn(config.emulator, ["-avd", config.avd, "-no-window", "-no-snapshot", "-gpu", "swiftshader_indirect", "-no-audio"], {
-            windowsHide: true, stdio: "ignore", env: { ...process.env, ANDROID_HOME: config.sdk, ANDROID_AVD_HOME: config.avdHome }
-          });
-          emulator.once("error", () => { emulator = null; });
-          emulator.once("exit", () => { emulator = null; });
-        }
-        return json(reply, 200, { started: true });
+        return json(reply, 200, { started: startConfiguredDevice() });
       }
       const serial = url.searchParams.get("device");
+      if (isPost && route === "api/play-store") {
+        if (serial && !allowedDevices.test(serial)) return json(reply, 400, { error: "Choose a local Android emulator." });
+        const product = url.searchParams.get("product");
+        if (product && product !== "roblox") return json(reply, 400, { error: "This Play Store listing is unavailable." });
+        return await openPlayStore(serial, product, url.searchParams.get("start") !== "no", reply);
+      }
       if (!serial || !allowedDevices.test(serial)) return json(reply, 400, { error: "Choose a local Android emulator." });
       if (request.method === "GET" && route === "api/apps") {
         return json(reply, 200, { apps: await installedApps(serial) });
@@ -184,16 +245,18 @@ function createDesktop(config = {}) {
         return reply.end(stdout);
       }
       if (isPost && route === "api/input") {
-        const args = controllerArgs(await readAction(request));
-        await adbCommand(["-s", serial, "shell", "input", ...args]);
+        const action = await readAction(request);
+        if (action.type === "typing") {
+          const command = keyboardCommand(action);
+          // Keep typed characters out of process arguments and error messages.
+          const result = adbCommand(["-s", serial, "shell", "-T"]);
+          result.child.stdin.on("error", () => {});
+          result.child.stdin.end(command + "\nexit $?\n");
+          await result.catch(() => { throw new Error("Android did not accept the keyboard event."); });
+        } else {
+          await adbCommand(["-s", serial, "shell", "input", ...controllerArgs(action)]);
+        }
         return json(reply, 200, { ok: true });
-      }
-      if (isPost && route === "api/play-store") {
-        const target = await playDevice(serial);
-        if (!target) return json(reply, 400, { error: "Google Play needs an Android virtual device with the Google Play system image." });
-        const result = await adbCommand(["-s", target, "shell", "am", "start", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", "com.android.vending"]);
-        if (/Error|unable to resolve/i.test(result.stdout)) throw new Error("The local Google Play app could not open.");
-        return json(reply, 200, { ok: true, device: target });
       }
       if (isPost && route === "api/install") {
         await install(request, serial);
@@ -240,4 +303,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(error => { console.error(error.message); process.exitCode = 1; });
-module.exports = { createDesktop, controllerArgs };
+module.exports = { createDesktop, controllerArgs, keyboardCommand };
